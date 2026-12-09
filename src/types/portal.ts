@@ -76,6 +76,8 @@ export interface UserProfile {
   passportNumber?: string;
   passportExpiry?: string;
   nationalIdNumber?: string;
+  locality?: string;
+  gender?: string;
   educationLevel?: string;
   languages?: string;
   skillsSummary?: string;

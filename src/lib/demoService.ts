@@ -5,6 +5,10 @@ import {
 } from '../data/visaTemplates';
 import { clampNumber, clampStr, sanitizeIdSegment } from './validation';
 import {
+  applyRegistrationDraftToProfile,
+  type ApplicantRegistrationDraft,
+} from './registration';
+import {
   computeStageAdvanceResult,
   computeStepCompletionResult,
   computeStepPaymentResult,
@@ -57,7 +61,9 @@ function createInitialDemoState(): DemoWorkspaceState {
     passportNumber: 'AK0987654',
     passportExpiry: '2029-08-15',
     nationalIdNumber: '34892014',
-    educationLevel: 'Kenya Utalii Hospitality Diploma',
+    locality: 'Westlands, Nairobi',
+    gender: 'Female',
+    educationLevel: 'College Diploma / Higher Diploma',
     languages: 'English (Fluent), Kiswahili (Native)',
     skillsSummary: '3 years front-desk & executive housekeeping at Sarova Panafric Nairobi.',
     emergencyContactName: 'Peter Mwangi',
@@ -153,6 +159,72 @@ export function resetDemoState(withOnboarding = false): DemoWorkspaceState {
   }
   saveDemoState(base);
   return base;
+}
+
+export function createRegisteredDemoState(
+  draft: ApplicantRegistrationDraft,
+  options?: { onboardingCompleted?: boolean },
+): DemoWorkspaceState {
+  const onboardingCompleted = options?.onboardingCompleted ?? true;
+  const freshBaseProfile: UserProfile = {
+    uid: DEMO_UID,
+    fullName: 'Applicant',
+    email: '',
+    nationality: 'Kenya',
+    targetRegion: 'Canada',
+    primarySector: 'Hospitality & Hotel',
+    experienceYears: 2,
+    phone: '',
+    passportNumber: '',
+    passportExpiry: '',
+    nationalIdNumber: '',
+    locality: '',
+    gender: '',
+    educationLevel: '',
+    languages: '',
+    skillsSummary: '',
+    emergencyContactName: '',
+    emergencyContactPhone: '',
+    relocationFormCompleted: onboardingCompleted,
+    onboardingCompleted,
+    hasPassport: Boolean(draft.hasPassport),
+    passportFeeStatus: draft.hasPassport ? 'Not Needed' : 'Pending',
+    passportFeeAmount: draft.hasPassport ? 0 : 12500,
+    voiceReviewStatus: 'Not Submitted',
+  };
+
+  const hydratedProfile = applyRegistrationDraftToProfile(freshBaseProfile, draft);
+
+  const documents: VaultDocument[] = CORE_VAULT_DOCUMENTS.map((item) => {
+    const id = DOC_ID_MAP[item.docType];
+    if (item.docType === 'National ID') {
+      return {
+        id,
+        ownerId: DEMO_UID,
+        docType: item.docType,
+        title: item.title,
+        status: 'Missing',
+        referenceNumber: hydratedProfile.nationalIdNumber || '',
+      };
+    }
+    return {
+      id,
+      ownerId: DEMO_UID,
+      docType: item.docType,
+      title: item.title,
+      status: 'Missing',
+    };
+  });
+
+  const nextState: DemoWorkspaceState = {
+    profile: hydratedProfile,
+    documents,
+    applications: [],
+    fees: [],
+    flights: [],
+  };
+  saveDemoState(nextState);
+  return nextState;
 }
 
 export function demoStartJob(

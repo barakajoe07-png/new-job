@@ -64,6 +64,17 @@
           "maxLength": 40,
           "description": "National ID reference number."
         },
+        "locality": {
+          "type": "string",
+          "maxLength": 120,
+          "description": "Applicant town, city, county, or estate locality."
+        },
+        "gender": {
+          "type": "string",
+          "enum": ["Female", "Male", "Non-binary", "Prefer not to say", ""],
+          "maxLength": 40,
+          "description": "Applicant gender."
+        },
         "educationLevel": {
           "type": "string",
           "maxLength": 80,

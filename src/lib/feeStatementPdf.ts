@@ -97,7 +97,7 @@ export function exportFeeStatementToPdf(
   // Applicant & Case Dossier 2-Column Grid
   const boxGap = 4;
   const colW = (contentWidth - boxGap) / 2;
-  const dossierHeight = 33;
+  const dossierHeight = 41;
 
   doc.setFillColor(250, 245, 235); // #FAF5EB Warm Linen
   doc.setDrawColor(230, 215, 195); // Subtle Warm Sand
@@ -116,7 +116,7 @@ export function exportFeeStatementToPdf(
   doc.text(ascii(statement.applicant.fullName), marginX + 4, y + 11.5);
 
   doc.setFont('helvetica', 'normal');
-  doc.setFontSize(8);
+  doc.setFontSize(7.6);
   doc.setTextColor(87, 65, 52); // #574134 Warm Brown
   doc.text(
     ascii(`${statement.applicant.email} | ${statement.applicant.phone}`),
@@ -126,16 +126,34 @@ export function exportFeeStatementToPdf(
   );
   doc.text(
     ascii(
-      `National ID: ${statement.applicant.nationalIdNumber} | ${statement.applicant.nationality}`,
+      `ID: ${statement.applicant.nationalIdNumber} | ${statement.applicant.nationality}${
+        statement.applicant.gender !== 'Not specified'
+          ? ` | ${statement.applicant.gender}`
+          : ''
+      }`,
     ),
     marginX + 4,
     y + 21.5,
     { maxWidth: colW - 8 },
   );
   doc.text(
-    ascii(`Passport: ${statement.applicant.passportStatusLabel}`),
+    ascii(`Locality: ${statement.applicant.locality}`),
     marginX + 4,
     y + 26.5,
+    { maxWidth: colW - 8 },
+  );
+  doc.text(
+    ascii(
+      `Edu: ${statement.applicant.educationLevel} | Lang: ${statement.applicant.languages}`,
+    ),
+    marginX + 4,
+    y + 31.5,
+    { maxWidth: colW - 8 },
+  );
+  doc.text(
+    ascii(`Passport: ${statement.applicant.passportStatusLabel}`),
+    marginX + 4,
+    y + 36.5,
     { maxWidth: colW - 8 },
   );
 

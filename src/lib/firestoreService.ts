@@ -23,6 +23,12 @@ import {
 } from '../data/visaTemplates';
 import { clampNumber, clampStr, sanitizeIdSegment } from './validation';
 import {
+  clearPendingRegistrationDraft,
+  GENDER_OPTIONS,
+  loadPendingRegistrationDraft,
+  sanitizeRegistrationForProfile,
+} from './registration';
+import {
   computeStageAdvanceResult,
   computeStepCompletionResult,
   computeStepPaymentResult,
@@ -54,33 +60,124 @@ const DOC_ID_MAP: Record<DocumentType, string> = {
   'Employment Reference': 'doc_employment_reference',
 };
 
+function getLocalProfileExtKey(uid: string): string {
+  return `dp_profile_ext_${uid}`;
+}
+
+function saveLocalProfileExt(
+  uid: string,
+  ext: { locality?: string; gender?: string },
+): void {
+  try {
+    if (typeof localStorage === 'undefined') return;
+    const prevRaw = localStorage.getItem(getLocalProfileExtKey(uid));
+    const prev = prevRaw ? (JSON.parse(prevRaw) as Record<string, string>) : {};
+    const next = {
+      ...prev,
+      ...(ext.locality !== undefined ? { locality: ext.locality } : {}),
+      ...(ext.gender !== undefined ? { gender: ext.gender } : {}),
+    };
+    localStorage.setItem(getLocalProfileExtKey(uid), JSON.stringify(next));
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+function mergeLocalProfileExt(uid: string, profile: UserProfile): UserProfile {
+  try {
+    if (typeof localStorage === 'undefined') return profile;
+    const raw = localStorage.getItem(getLocalProfileExtKey(uid));
+    if (!raw) return profile;
+    const ext = JSON.parse(raw) as { locality?: string; gender?: string };
+    return {
+      ...profile,
+      locality: profile.locality || ext.locality || '',
+      gender: profile.gender || ext.gender || '',
+    };
+  } catch {
+    return profile;
+  }
+}
+
+function isPermissionDeniedError(error: unknown): boolean {
+  const msg = error instanceof Error ? error.message.toLowerCase() : String(error).toLowerCase();
+  return msg.includes('permission-denied') || msg.includes('missing or insufficient permissions');
+}
+
+async function writeUserProfileSafe(
+  uid: string,
+  payload: Record<string, unknown>,
+  mode: 'set' | 'update',
+): Promise<void> {
+  const userRef = doc(db, 'users', uid);
+  try {
+    if (mode === 'set') {
+      await setDoc(userRef, payload);
+    } else {
+      await updateDoc(userRef, payload);
+    }
+  } catch (error) {
+    if (
+      isPermissionDeniedError(error) &&
+      ('locality' in payload || 'gender' in payload)
+    ) {
+      saveLocalProfileExt(uid, {
+        locality: typeof payload.locality === 'string' ? payload.locality : undefined,
+        gender: typeof payload.gender === 'string' ? payload.gender : undefined,
+      });
+      const fallbackPayload = { ...payload };
+      delete fallbackPayload.locality;
+      delete fallbackPayload.gender;
+      if (mode === 'set') {
+        await setDoc(userRef, fallbackPayload);
+      } else {
+        await updateDoc(userRef, fallbackPayload);
+      }
+      return;
+    }
+    throw error;
+  }
+}
+
 export async function ensureUserWorkspaceInitialized(user: User): Promise<void> {
   const userRef = doc(db, 'users', user.uid);
   try {
     const snap = await getDoc(userRef);
     if (!snap.exists()) {
-      const displayName = clampStr(user.displayName || 'Applicant', 120);
-      const email = clampStr(user.email || '', 160);
+      const draft = loadPendingRegistrationDraft();
+      const draftProfile = draft ? sanitizeRegistrationForProfile(draft) : {};
+      const displayName = clampStr(
+        draftProfile.fullName && draftProfile.fullName !== 'Applicant'
+          ? draftProfile.fullName
+          : user.displayName || 'Applicant',
+        120,
+      );
+      const email = clampStr(draftProfile.email || user.email || '', 160);
       const initialProfile: Record<string, unknown> = {
         uid: user.uid,
         fullName: displayName.length >= 2 ? displayName : 'Applicant',
-        email,
-        nationality: 'Kenya',
-        targetRegion: 'Canada',
-        primarySector: 'Hospitality & Hotel',
-        experienceYears: 2,
-        phone: '',
+        email: email.length >= 3 ? email : clampStr(user.email || 'applicant@diasporapath.app', 160),
+        nationality: draftProfile.nationality || 'Kenya',
+        targetRegion: draftProfile.targetRegion || 'Canada',
+        primarySector: draftProfile.primarySector || 'Hospitality & Hotel',
+        experienceYears:
+          typeof draftProfile.experienceYears === 'number'
+            ? draftProfile.experienceYears
+            : 2,
+        phone: draftProfile.phone || '',
         passportNumber: '',
         passportExpiry: '',
-        nationalIdNumber: '',
-        educationLevel: 'Secondary / Vocational Diploma',
-        languages: 'English (Fluent)',
-        skillsSummary: '',
-        emergencyContactName: '',
-        emergencyContactPhone: '',
+        nationalIdNumber: draftProfile.nationalIdNumber || '',
+        locality: draftProfile.locality || '',
+        gender: draftProfile.gender || '',
+        educationLevel: draftProfile.educationLevel || 'Secondary / Vocational Diploma',
+        languages: draftProfile.languages || 'English (Fluent)',
+        skillsSummary: draftProfile.skillsSummary || '',
+        emergencyContactName: draftProfile.emergencyContactName || '',
+        emergencyContactPhone: draftProfile.emergencyContactPhone || '',
         relocationFormCompleted: false,
         onboardingCompleted: false,
-        hasPassport: false,
+        hasPassport: Boolean(draftProfile.hasPassport),
         passportFeeStatus: 'Not Needed',
         passportFeeAmount: 12500,
         passportFeeRef: '',
@@ -91,7 +188,10 @@ export async function ensureUserWorkspaceInitialized(user: User): Promise<void> 
       if (user.photoURL) {
         initialProfile.photoUrl = clampStr(user.photoURL, 500);
       }
-      await setDoc(userRef, initialProfile);
+      await writeUserProfileSafe(user.uid, initialProfile, 'set');
+      if (draft) {
+        clearPendingRegistrationDraft();
+      }
     }
 
     const docsQuery = query(
@@ -139,7 +239,7 @@ export function subscribeUserProfile(
   return onSnapshot(
     doc(db, 'users', uid),
     (snap) => {
-      onData(snap.exists() ? (snap.data() as UserProfile) : null);
+      onData(snap.exists() ? mergeLocalProfileExt(uid, snap.data() as UserProfile) : null);
     },
     (error) => handleFirestoreError(error, OperationType.GET, path),
   );
@@ -263,6 +363,17 @@ export async function saveUserProfile(
       relocationFormCompleted: Boolean(updates.relocationFormCompleted),
       updatedAt: serverTimestamp(),
     };
+    if (updates.locality !== undefined) {
+      payload.locality = clampStr(updates.locality, 120);
+    }
+    if (updates.gender !== undefined) {
+      const safeGender = GENDER_OPTIONS.includes(
+        updates.gender as (typeof GENDER_OPTIONS)[number],
+      )
+        ? updates.gender
+        : '';
+      payload.gender = safeGender;
+    }
     if (typeof updates.onboardingCompleted === 'boolean') {
       payload.onboardingCompleted = updates.onboardingCompleted;
     }
@@ -306,7 +417,7 @@ export async function saveUserProfile(
       payload.voiceReviewStatus = updates.voiceReviewStatus;
     }
 
-    await updateDoc(doc(db, 'users', uid), payload);
+    await writeUserProfileSafe(uid, payload, 'update');
   } catch (error) {
     handleFirestoreError(error, OperationType.UPDATE, path);
   }
@@ -354,11 +465,24 @@ export async function adminUpdateApplicantProfile(
   if (updates.fullName !== undefined) {
     payload.fullName = clampStr(updates.fullName, 120);
   }
+  if (updates.email !== undefined) {
+    payload.email = clampStr(updates.email, 160);
+  }
   if (updates.phone !== undefined) {
     payload.phone = clampStr(updates.phone, 40);
   }
   if (updates.nationality !== undefined) {
     payload.nationality = clampStr(updates.nationality, 80);
+  }
+  if (updates.locality !== undefined) {
+    payload.locality = clampStr(updates.locality, 120);
+  }
+  if (updates.gender !== undefined) {
+    payload.gender = GENDER_OPTIONS.includes(
+      updates.gender as (typeof GENDER_OPTIONS)[number],
+    )
+      ? updates.gender
+      : '';
   }
   if (updates.targetRegion !== undefined) {
     payload.targetRegion = updates.targetRegion;
@@ -391,7 +515,7 @@ export async function adminUpdateApplicantProfile(
     payload.voiceReviewStatus = updates.voiceReviewStatus;
   }
   try {
-    await updateDoc(doc(db, 'users', uid), payload);
+    await writeUserProfileSafe(uid, payload, 'update');
   } catch (error) {
     handleFirestoreError(error, OperationType.UPDATE, path);
   }
@@ -442,20 +566,85 @@ export async function payPassportProcessingFee(
       if (typeof profileUpdates.experienceYears === 'number') {
         userPayload.experienceYears = clampNumber(profileUpdates.experienceYears, 0, 60);
       }
+      if (profileUpdates.nationalIdNumber !== undefined) {
+        userPayload.nationalIdNumber = clampStr(profileUpdates.nationalIdNumber, 40);
+      }
+      if (profileUpdates.locality !== undefined) {
+        userPayload.locality = clampStr(profileUpdates.locality, 120);
+      }
+      if (profileUpdates.gender !== undefined) {
+        userPayload.gender = GENDER_OPTIONS.includes(
+          profileUpdates.gender as (typeof GENDER_OPTIONS)[number],
+        )
+          ? profileUpdates.gender
+          : '';
+      }
+      if (profileUpdates.educationLevel !== undefined) {
+        userPayload.educationLevel = clampStr(profileUpdates.educationLevel, 80);
+      }
+      if (profileUpdates.languages !== undefined) {
+        userPayload.languages = clampStr(profileUpdates.languages, 160);
+      }
+      if (profileUpdates.skillsSummary !== undefined) {
+        userPayload.skillsSummary = clampStr(profileUpdates.skillsSummary, 600);
+      }
+      if (profileUpdates.emergencyContactName !== undefined) {
+        userPayload.emergencyContactName = clampStr(profileUpdates.emergencyContactName, 120);
+      }
+      if (profileUpdates.emergencyContactPhone !== undefined) {
+        userPayload.emergencyContactPhone = clampStr(profileUpdates.emergencyContactPhone, 40);
+      }
+      if (typeof profileUpdates.relocationFormCompleted === 'boolean') {
+        userPayload.relocationFormCompleted = profileUpdates.relocationFormCompleted;
+      }
       userPayload.passportNumber = '';
       userPayload.passportExpiry = '';
     }
 
-    batch.update(doc(db, 'users', uid), userPayload);
-    batch.update(doc(db, 'users', uid, 'documents', 'doc_passport'), {
-      status: 'Under Review',
-      officerNote: clampStr(
-        `Passport processing fee paid (KSh 12,500 · Ref: ${refCode}). eCitizen application in progress.`,
-        300,
-      ),
-      updatedAt: serverTimestamp(),
-    });
-    await batch.commit();
+    try {
+      batch.update(doc(db, 'users', uid), userPayload);
+      batch.update(doc(db, 'users', uid, 'documents', 'doc_passport'), {
+        status: 'Under Review',
+        officerNote: clampStr(
+          `Passport processing fee paid (KSh 12,500 · Ref: ${refCode}). eCitizen application in progress.`,
+          300,
+        ),
+        updatedAt: serverTimestamp(),
+      });
+      await batch.commit();
+    } catch (batchErr) {
+      if (
+        isPermissionDeniedError(batchErr) &&
+        ('locality' in userPayload || 'gender' in userPayload)
+      ) {
+        saveLocalProfileExt(uid, {
+          locality:
+            typeof userPayload.locality === 'string'
+              ? userPayload.locality
+              : undefined,
+          gender:
+            typeof userPayload.gender === 'string'
+              ? userPayload.gender
+              : undefined,
+        });
+        const retryPayload = { ...userPayload };
+        delete retryPayload.locality;
+        delete retryPayload.gender;
+        const retryBatch = writeBatch(db);
+        retryBatch.update(doc(db, 'users', uid), retryPayload);
+        retryBatch.update(doc(db, 'users', uid, 'documents', 'doc_passport'), {
+          status: 'Under Review',
+          officerNote: clampStr(
+            `Passport processing fee paid (KSh 12,500 · Ref: ${refCode}). eCitizen application in progress.`,
+            300,
+          ),
+          updatedAt: serverTimestamp(),
+        });
+        await retryBatch.commit();
+      } else {
+        throw batchErr;
+      }
+    }
   } catch (error) {
     handleFirestoreError(error, OperationType.UPDATE, path);
   }

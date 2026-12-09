@@ -22,6 +22,7 @@ import {
 } from '../lib/docImageProcessor';
 import { formatKes } from '../lib/validation';
 import { validateFlightItinerary } from '../lib/workflow';
+import { EDUCATION_LEVEL_OPTIONS, GENDER_OPTIONS } from '../lib/registration';
 import type {
   DocumentStatus,
   FeeItem,
@@ -106,7 +107,12 @@ export const GuidedApplicationSteps: React.FC<GuidedApplicationStepsProps> = ({
   // Step 1: Guided Application Form state
   const nationalIdDoc = documents.find((d) => d.docType === 'National ID');
   const [fullName, setFullName] = useState(profile?.fullName || '');
+  const [email, setEmail] = useState(profile?.email || '');
   const [phone, setPhone] = useState(profile?.phone || '');
+  const [locality, setLocality] = useState(profile?.locality || '');
+  const [gender, setGender] = useState(profile?.gender || '');
+  const [educationLevel, setEducationLevel] = useState(profile?.educationLevel || '');
+  const [languages, setLanguages] = useState(profile?.languages || '');
   const [nationality, setNationality] = useState(profile?.nationality || 'Kenya');
   const [nationalIdNumber, setNationalIdNumber] = useState(
     profile?.nationalIdNumber || nationalIdDoc?.referenceNumber || '',
@@ -178,7 +184,12 @@ export const GuidedApplicationSteps: React.FC<GuidedApplicationStepsProps> = ({
   useEffect(() => {
     if (profile) {
       setFullName(profile.fullName || '');
+      setEmail(profile.email || '');
       setPhone(profile.phone || '');
+      setLocality(profile.locality || '');
+      setGender(profile.gender || '');
+      setEducationLevel(profile.educationLevel || '');
+      setLanguages(profile.languages || '');
       setNationality(profile.nationality || 'Kenya');
       setNationalIdNumber(
         profile.nationalIdNumber || nationalIdDoc?.referenceNumber || '',
@@ -353,8 +364,10 @@ export const GuidedApplicationSteps: React.FC<GuidedApplicationStepsProps> = ({
 
       await onSaveProfileAndCompleteStep1({
         fullName,
-        email: profile?.email || '',
+        email: email.trim() || profile?.email || '',
         phone,
+        locality,
+        gender,
         nationality,
         targetRegion: profile?.targetRegion || 'Canada',
         primarySector: profile?.primarySector || app.sector,
@@ -362,8 +375,8 @@ export const GuidedApplicationSteps: React.FC<GuidedApplicationStepsProps> = ({
         passportNumber: profile?.hasPassport === false ? '' : passportNumber,
         passportExpiry: profile?.hasPassport === false ? '' : passportExpiry,
         nationalIdNumber: trimmedId,
-        educationLevel: profile?.educationLevel || 'Secondary / Vocational Diploma',
-        languages: profile?.languages || 'English (Fluent)',
+        educationLevel: educationLevel || profile?.educationLevel || 'College Diploma / Higher Diploma',
+        languages: languages || profile?.languages || 'English (Fluent)',
         skillsSummary: profile?.skillsSummary || '',
         emergencyContactName,
         emergencyContactPhone,
@@ -833,6 +846,84 @@ export const GuidedApplicationSteps: React.FC<GuidedApplicationStepsProps> = ({
                                 required
                                 value={nationality}
                                 onChange={(e) => setNationality(e.target.value)}
+                                className="w-full min-h-[42px] px-3.5 py-2 text-sm glass-input rounded-xl focus:outline-none focus:ring-2 focus:ring-[#D97706]"
+                              />
+                            </div>
+                            <div>
+                              <label className="block text-xs font-medium text-[#574134] mb-1.5">
+                                Email Address
+                              </label>
+                              <input
+                                type="email"
+                                required
+                                value={email}
+                                onChange={(e) => setEmail(e.target.value)}
+                                className="w-full min-h-[42px] px-3.5 py-2 text-sm glass-input rounded-xl focus:outline-none focus:ring-2 focus:ring-[#D97706]"
+                              />
+                            </div>
+                            <div>
+                              <label className="block text-xs font-medium text-[#574134] mb-1.5">
+                                Locality (Town / County)
+                              </label>
+                              <input
+                                type="text"
+                                required
+                                value={locality}
+                                onChange={(e) => setLocality(e.target.value)}
+                                placeholder="e.g., Eldoret, Uasin Gishu"
+                                className="w-full min-h-[42px] px-3.5 py-2 text-sm glass-input rounded-xl focus:outline-none focus:ring-2 focus:ring-[#D97706]"
+                              />
+                            </div>
+                            <div>
+                              <label className="block text-xs font-medium text-[#574134] mb-1.5">
+                                Gender
+                              </label>
+                              <select
+                                required
+                                value={gender}
+                                onChange={(e) => setGender(e.target.value)}
+                                className="w-full min-h-[42px] px-3.5 py-2 text-sm glass-input rounded-xl focus:outline-none focus:ring-2 focus:ring-[#D97706]"
+                              >
+                                <option value="">Select gender...</option>
+                                {GENDER_OPTIONS.map((g) => (
+                                  <option key={g} value={g}>
+                                    {g}
+                                  </option>
+                                ))}
+                              </select>
+                            </div>
+                            <div>
+                              <label className="block text-xs font-medium text-[#574134] mb-1.5">
+                                Level of Education
+                              </label>
+                              <select
+                                required
+                                value={educationLevel}
+                                onChange={(e) => setEducationLevel(e.target.value)}
+                                className="w-full min-h-[42px] px-3.5 py-2 text-sm glass-input rounded-xl focus:outline-none focus:ring-2 focus:ring-[#D97706]"
+                              >
+                                <option value="">Select education...</option>
+                                {educationLevel &&
+                                  !EDUCATION_LEVEL_OPTIONS.includes(
+                                    educationLevel as (typeof EDUCATION_LEVEL_OPTIONS)[number],
+                                  ) && <option value={educationLevel}>{educationLevel}</option>}
+                                {EDUCATION_LEVEL_OPTIONS.map((edu) => (
+                                  <option key={edu} value={edu}>
+                                    {edu}
+                                  </option>
+                                ))}
+                              </select>
+                            </div>
+                            <div>
+                              <label className="block text-xs font-medium text-[#574134] mb-1.5">
+                                Languages Spoken
+                              </label>
+                              <input
+                                type="text"
+                                required
+                                value={languages}
+                                onChange={(e) => setLanguages(e.target.value)}
+                                placeholder="English, Kiswahili"
                                 className="w-full min-h-[42px] px-3.5 py-2 text-sm glass-input rounded-xl focus:outline-none focus:ring-2 focus:ring-[#D97706]"
                               />
                             </div>

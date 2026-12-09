@@ -22,6 +22,7 @@ import { type NavSection, WorkspaceLayout } from './components/WorkspaceLayout';
 import { JOBS_CATALOG } from './data/jobsCatalog';
 import {
   DEMO_UID,
+  createRegisteredDemoState,
   demoCompleteStep,
   demoDeleteApplication,
   demoPayPassportFee,
@@ -36,6 +37,7 @@ import {
   resetDemoState,
   type DemoWorkspaceState,
 } from './lib/demoService';
+import type { ApplicantRegistrationDraft } from './lib/registration';
 import { auth, signOutUser, testFirestoreConnection } from './lib/firebase';
 import {
   ADMIN_EMAIL,
@@ -77,6 +79,12 @@ function getInitialDemoFlag(): boolean {
   return params.get('autostart') === '1';
 }
 
+function getInitialOnboardingFlag(): boolean {
+  if (typeof window === 'undefined') return false;
+  const params = new URLSearchParams(window.location.search);
+  return params.get('onboarding') === '1';
+}
+
 function PortalShell() {
   const { notify } = useToast();
   const [authReady, setAuthReady] = useState(false);
@@ -85,7 +93,7 @@ function PortalShell() {
 
   const [isDemoMode, setIsDemoMode] = useState<boolean>(getInitialDemoFlag);
   const [demoState, setDemoState] = useState<DemoWorkspaceState>(() =>
-    loadDemoState(),
+    getInitialOnboardingFlag() ? resetDemoState(true) : loadDemoState(),
   );
 
   const [activeSection, setActiveSection] = useState<NavSection>('dashboard');
@@ -180,6 +188,19 @@ function PortalShell() {
     );
   };
 
+  const handleRegisterDemo = (draft: ApplicantRegistrationDraft) => {
+    const fresh = createRegisteredDemoState(draft, { onboardingCompleted: true });
+    setDemoState(fresh);
+    setSelectedAppId(null);
+    setIsDemoMode(true);
+    setActiveSection('dashboard');
+    notify(
+      'success',
+      `Welcome, ${fresh.profile.fullName}`,
+      'Your applicant registration details are active. Upload your National ID photos in Profile & Documents anytime.',
+    );
+  };
+
   const handleResetDemo = () => {
     const fresh = resetDemoState(false);
     setDemoState(fresh);
@@ -216,7 +237,10 @@ function PortalShell() {
     return (
       <>
         <WarmAmbientBackdrop />
-        <SignInGate onEnterDemo={handleEnterDemo} />
+        <SignInGate
+          onEnterDemo={handleEnterDemo}
+          onRegisterDemo={handleRegisterDemo}
+        />
       </>
     );
   }

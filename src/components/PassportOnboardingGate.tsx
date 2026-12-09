@@ -10,7 +10,12 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 import { motion } from 'motion/react';
-import { ALL_SECTORS } from '../data/jobsCatalog';
+import {
+  EDUCATION_LEVEL_OPTIONS,
+  GENDER_OPTIONS,
+  REGISTRATION_COUNTRIES,
+  REGISTRATION_SECTORS,
+} from '../lib/registration';
 import {
   processDocumentImage,
   saveDocPreviewToLocal,
@@ -54,21 +59,6 @@ interface PassportOnboardingGateProps {
   ) => Promise<void>;
 }
 
-const COUNTRIES = [
-  'Kenya',
-  'Uganda',
-  'Tanzania',
-  'Nigeria',
-  'Ghana',
-  'South Africa',
-  'Rwanda',
-  'Ethiopia',
-  'Cameroon',
-  'Zimbabwe',
-  'Zambia',
-  'Other',
-];
-
 export const PassportOnboardingGate: React.FC<PassportOnboardingGateProps> = ({
   uid,
   profile,
@@ -80,12 +70,25 @@ export const PassportOnboardingGate: React.FC<PassportOnboardingGateProps> = ({
 }) => {
   const [fullName, setFullName] = useState(profile.fullName || '');
   const [phone, setPhone] = useState(profile.phone || '');
+  const [email, setEmail] = useState(profile.email || '');
+  const [locality, setLocality] = useState(profile.locality || '');
+  const [gender, setGender] = useState(profile.gender || '');
+  const [educationLevel, setEducationLevel] = useState(profile.educationLevel || '');
+  const [languages, setLanguages] = useState(profile.languages || '');
   const [nationality, setNationality] = useState(profile.nationality || 'Kenya');
   const [targetRegion, setTargetRegion] = useState<TargetRegion>(
     profile.targetRegion || 'Canada',
   );
   const [primarySector, setPrimarySector] = useState(
     profile.primarySector || 'Hospitality & Hotel',
+  );
+  const [experienceYears, setExperienceYears] = useState(profile.experienceYears ?? 2);
+  const [skillsSummary, setSkillsSummary] = useState(profile.skillsSummary || '');
+  const [emergencyContactName, setEmergencyContactName] = useState(
+    profile.emergencyContactName || '',
+  );
+  const [emergencyContactPhone, setEmergencyContactPhone] = useState(
+    profile.emergencyContactPhone || '',
   );
 
   // Anti-Fraud Identity Verification: National ID + Front & Back Images
@@ -127,17 +130,56 @@ export const PassportOnboardingGate: React.FC<PassportOnboardingGateProps> = ({
   };
 
   const buildBaseUpdates = (): Partial<UserProfile> => ({
-    fullName,
-    email: profile.email,
-    phone,
+    fullName: fullName.trim(),
+    email: email.trim() || profile.email,
+    phone: phone.trim(),
+    locality: locality.trim(),
+    gender,
+    educationLevel: educationLevel.trim(),
+    languages: languages.trim(),
     nationality,
     targetRegion,
     primarySector,
     nationalIdNumber: nationalIdNumber.trim(),
-    experienceYears: profile.experienceYears ?? 2,
-    relocationFormCompleted: profile.relocationFormCompleted,
+    experienceYears: Number(experienceYears),
+    skillsSummary: skillsSummary.trim(),
+    emergencyContactName: emergencyContactName.trim(),
+    emergencyContactPhone: emergencyContactPhone.trim(),
+    relocationFormCompleted: true,
     onboardingCompleted: true,
   });
+
+  const validatePersonalDetails = (): boolean => {
+    if (fullName.trim().length < 2) {
+      setErrorMsg('Enter your full legal names.');
+      return false;
+    }
+    if (phone.replace(/\D/g, '').length < 9) {
+      setErrorMsg('Enter a valid contact mobile number.');
+      return false;
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+      setErrorMsg('Enter a valid email address.');
+      return false;
+    }
+    if (locality.trim().length < 2) {
+      setErrorMsg('Enter your locality (town, estate, or county).');
+      return false;
+    }
+    if (!gender) {
+      setErrorMsg('Select your gender.');
+      return false;
+    }
+    if (educationLevel.trim().length < 2) {
+      setErrorMsg('Select your level of education.');
+      return false;
+    }
+    if (languages.trim().length < 2) {
+      setErrorMsg('Enter the language(s) you speak.');
+      return false;
+    }
+    return true;
+  };
 
   const buildNationalIdDocPayload = (): OnboardingDocumentUploadPayload | null => {
     if (nationalIdNumber.trim().length < 5) {
@@ -169,6 +211,7 @@ export const PassportOnboardingGate: React.FC<PassportOnboardingGateProps> = ({
 
   const handleContinueSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!validatePersonalDetails()) return;
     if (!hasPassportChoice) {
       setErrorMsg('Please select whether you currently have a valid passport.');
       return;
@@ -234,8 +277,7 @@ export const PassportOnboardingGate: React.FC<PassportOnboardingGateProps> = ({
   };
 
   const handlePayPassportFeeNow = async () => {
-    if (!fullName.trim() || !phone.trim()) {
-      setErrorMsg('Please enter your full legal name and phone number first.');
+    if (!validatePersonalDetails()) {
       return;
     }
     const idDoc = buildNationalIdDocPayload();
@@ -279,7 +321,14 @@ export const PassportOnboardingGate: React.FC<PassportOnboardingGateProps> = ({
     await executePayment(refCode);
   };
 
-  const personalOk = fullName.trim().length >= 2 && phone.trim().length >= 6;
+  const personalOk =
+    fullName.trim().length >= 2 &&
+    phone.replace(/\D/g, '').length >= 9 &&
+    /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()) &&
+    locality.trim().length >= 2 &&
+    Boolean(gender) &&
+    educationLevel.trim().length >= 2 &&
+    languages.trim().length >= 2;
   const idOk = nationalIdNumber.trim().length >= 5 && Boolean(idFrontImg) && Boolean(idBackImg);
   const passportOk =
     hasPassportChoice === 'yes'
@@ -367,11 +416,11 @@ export const PassportOnboardingGate: React.FC<PassportOnboardingGateProps> = ({
           )}
 
           <form onSubmit={handleContinueSubmit} className="space-y-6">
-            {/* Personal Basics */}
+            {/* Personal & Registration Basics */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
                 <label className="block text-xs font-medium text-[#574134] mb-1">
-                  Full Legal Name (Matching ID)
+                  Full Legal Names (Matching ID) *
                 </label>
                 <input
                   type="text"
@@ -379,21 +428,102 @@ export const PassportOnboardingGate: React.FC<PassportOnboardingGateProps> = ({
                   minLength={2}
                   value={fullName}
                   onChange={(e) => setFullName(e.target.value)}
+                  placeholder="e.g., Grace Wambui Mwangi"
                   className="w-full min-h-[42px] px-3.5 py-2 text-sm glass-input rounded-xl focus:outline-none focus:ring-2 focus:ring-[#D97706]"
                 />
               </div>
 
               <div>
                 <label className="block text-xs font-medium text-[#574134] mb-1">
-                  M-Pesa / WhatsApp Phone Number
+                  Contact Mobile Number *
                 </label>
                 <input
-                  type="text"
+                  type="tel"
                   required
                   value={phone}
                   onChange={(e) => setPhone(e.target.value)}
                   placeholder="+254 7XX XXX XXX"
                   className="w-full min-h-[42px] px-3.5 py-2 text-sm font-mono glass-input rounded-xl focus:outline-none focus:ring-2 focus:ring-[#D97706]"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-[#574134] mb-1">
+                  Email Address *
+                </label>
+                <input
+                  type="email"
+                  required
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="applicant@example.com"
+                  className="w-full min-h-[42px] px-3.5 py-2 text-sm glass-input rounded-xl focus:outline-none focus:ring-2 focus:ring-[#D97706]"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-[#574134] mb-1">
+                  Locality (Town / Estate / County) *
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={locality}
+                  onChange={(e) => setLocality(e.target.value)}
+                  placeholder="e.g., Westlands, Nairobi"
+                  className="w-full min-h-[42px] px-3.5 py-2 text-sm glass-input rounded-xl focus:outline-none focus:ring-2 focus:ring-[#D97706]"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-[#574134] mb-1">
+                  Gender *
+                </label>
+                <select
+                  required
+                  value={gender}
+                  onChange={(e) => setGender(e.target.value)}
+                  className="w-full min-h-[42px] px-3.5 py-2 text-sm glass-input rounded-xl focus:outline-none focus:ring-2 focus:ring-[#D97706]"
+                >
+                  <option value="">Select gender...</option>
+                  {GENDER_OPTIONS.map((g) => (
+                    <option key={g} value={g}>
+                      {g}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-[#574134] mb-1">
+                  Level of Education *
+                </label>
+                <select
+                  required
+                  value={educationLevel}
+                  onChange={(e) => setEducationLevel(e.target.value)}
+                  className="w-full min-h-[42px] px-3.5 py-2 text-sm glass-input rounded-xl focus:outline-none focus:ring-2 focus:ring-[#D97706]"
+                >
+                  <option value="">Select level of education...</option>
+                  {EDUCATION_LEVEL_OPTIONS.map((edu) => (
+                    <option key={edu} value={edu}>
+                      {edu}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-[#574134] mb-1">
+                  Spoken Languages *
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={languages}
+                  onChange={(e) => setLanguages(e.target.value)}
+                  placeholder="e.g., English (Fluent), Kiswahili"
+                  className="w-full min-h-[42px] px-3.5 py-2 text-sm glass-input rounded-xl focus:outline-none focus:ring-2 focus:ring-[#D97706]"
                 />
               </div>
 
@@ -406,7 +536,7 @@ export const PassportOnboardingGate: React.FC<PassportOnboardingGateProps> = ({
                   onChange={(e) => setNationality(e.target.value)}
                   className="w-full min-h-[42px] px-3.5 py-2 text-sm glass-input rounded-xl focus:outline-none focus:ring-2 focus:ring-[#D97706]"
                 >
-                  {COUNTRIES.map((c) => (
+                  {REGISTRATION_COUNTRIES.map((c) => (
                     <option key={c} value={c}>
                       {c}
                     </option>
@@ -423,12 +553,65 @@ export const PassportOnboardingGate: React.FC<PassportOnboardingGateProps> = ({
                   onChange={(e) => setPrimarySector(e.target.value)}
                   className="w-full min-h-[42px] px-3.5 py-2 text-sm glass-input rounded-xl focus:outline-none focus:ring-2 focus:ring-[#D97706]"
                 >
-                  {ALL_SECTORS.filter((s) => s !== 'All Sectors').map((sec) => (
+                  {REGISTRATION_SECTORS.map((sec) => (
                     <option key={sec} value={sec}>
                       {sec}
                     </option>
                   ))}
                 </select>
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-[#574134] mb-1">
+                  Years of Work Experience
+                </label>
+                <input
+                  type="number"
+                  min={0}
+                  max={60}
+                  value={experienceYears}
+                  onChange={(e) => setExperienceYears(Number(e.target.value))}
+                  className="w-full min-h-[42px] px-3.5 py-2 text-sm font-mono glass-input rounded-xl focus:outline-none focus:ring-2 focus:ring-[#D97706]"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-[#574134] mb-1">
+                  Emergency Contact Name
+                </label>
+                <input
+                  type="text"
+                  value={emergencyContactName}
+                  onChange={(e) => setEmergencyContactName(e.target.value)}
+                  placeholder="Next of kin full name"
+                  className="w-full min-h-[42px] px-3.5 py-2 text-sm glass-input rounded-xl focus:outline-none focus:ring-2 focus:ring-[#D97706]"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-[#574134] mb-1">
+                  Emergency Contact Mobile
+                </label>
+                <input
+                  type="tel"
+                  value={emergencyContactPhone}
+                  onChange={(e) => setEmergencyContactPhone(e.target.value)}
+                  placeholder="+254 7XX XXX XXX"
+                  className="w-full min-h-[42px] px-3.5 py-2 text-sm font-mono glass-input rounded-xl focus:outline-none focus:ring-2 focus:ring-[#D97706]"
+                />
+              </div>
+
+              <div className="sm:col-span-2">
+                <label className="block text-xs font-medium text-[#574134] mb-1">
+                  Trade Skills &amp; Experience Summary
+                </label>
+                <input
+                  type="text"
+                  value={skillsSummary}
+                  onChange={(e) => setSkillsSummary(e.target.value)}
+                  placeholder="Briefly summarize your job skills, certificates, and prior work..."
+                  className="w-full min-h-[42px] px-3.5 py-2 text-sm glass-input rounded-xl focus:outline-none focus:ring-2 focus:ring-[#D97706]"
+                />
               </div>
             </div>
 

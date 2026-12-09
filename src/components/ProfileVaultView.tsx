@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { ALL_SECTORS } from '../data/jobsCatalog';
 import { CORE_VAULT_DOCUMENTS } from '../data/visaTemplates';
+import { EDUCATION_LEVEL_OPTIONS, GENDER_OPTIONS } from '../lib/registration';
 import {
   getDocPreviewFromLocal,
   processDocumentImage,
@@ -84,8 +85,11 @@ export const ProfileVaultView: React.FC<ProfileVaultViewProps> = ({
   const { notify } = useToast();
   const hasAutoOpenedIdRef = useRef(false);
   const [fullName, setFullName] = useState('');
+  const [email, setEmail] = useState('');
   const [nationality, setNationality] = useState('Kenya');
   const [phone, setPhone] = useState('');
+  const [locality, setLocality] = useState('');
+  const [gender, setGender] = useState('');
   const [targetRegion, setTargetRegion] = useState<TargetRegion>('Canada');
   const [primarySector, setPrimarySector] = useState('Hospitality & Hotel');
   const [experienceYears, setExperienceYears] = useState(2);
@@ -116,8 +120,11 @@ export const ProfileVaultView: React.FC<ProfileVaultViewProps> = ({
   useEffect(() => {
     if (profile) {
       setFullName(profile.fullName || '');
+      setEmail(profile.email || '');
       setNationality(profile.nationality || 'Kenya');
       setPhone(profile.phone || '');
+      setLocality(profile.locality || '');
+      setGender(profile.gender || '');
       setTargetRegion(profile.targetRegion || 'Canada');
       setPrimarySector(profile.primarySector || 'Hospitality & Hotel');
       setExperienceYears(profile.experienceYears ?? 2);
@@ -125,7 +132,7 @@ export const ProfileVaultView: React.FC<ProfileVaultViewProps> = ({
       setPassportNumber(profile.passportNumber || '');
       setPassportExpiry(profile.passportExpiry || '');
       setNationalIdNumber(profile.nationalIdNumber || '');
-      setEducationLevel(profile.educationLevel || 'Secondary / Vocational Diploma');
+      setEducationLevel(profile.educationLevel || 'College Diploma / Higher Diploma');
       setLanguages(profile.languages || 'English (Fluent)');
       setSkillsSummary(profile.skillsSummary || '');
       setEmergencyContactName(profile.emergencyContactName || '');
@@ -159,9 +166,11 @@ export const ProfileVaultView: React.FC<ProfileVaultViewProps> = ({
             : 'Pending';
       await onSaveProfile({
         fullName,
-        email: profile?.email || '',
+        email: email.trim() || profile?.email || '',
         nationality,
         phone,
+        locality,
+        gender,
         targetRegion,
         primarySector,
         experienceYears: Number(experienceYears),
@@ -397,6 +406,51 @@ export const ProfileVaultView: React.FC<ProfileVaultViewProps> = ({
 
               <div>
                 <label className="block text-xs font-semibold text-[#574134] mb-1.5">
+                  Email Address
+                </label>
+                <input
+                  type="email"
+                  required
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="applicant@example.com"
+                  className="w-full min-h-[42px] px-3.5 py-2 text-sm glass-input rounded-xl focus:outline-none focus:ring-2 focus:ring-[#D97706]"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-[#574134] mb-1.5">
+                  Locality (Town / Estate / County)
+                </label>
+                <input
+                  type="text"
+                  value={locality}
+                  onChange={(e) => setLocality(e.target.value)}
+                  placeholder="e.g., Westlands, Nairobi"
+                  className="w-full min-h-[42px] px-3.5 py-2 text-sm glass-input rounded-xl focus:outline-none focus:ring-2 focus:ring-[#D97706]"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-[#574134] mb-1.5">
+                  Gender
+                </label>
+                <select
+                  value={gender}
+                  onChange={(e) => setGender(e.target.value)}
+                  className="w-full min-h-[42px] px-3.5 py-2 text-sm glass-input rounded-xl focus:outline-none focus:ring-2 focus:ring-[#D97706]"
+                >
+                  <option value="">Select gender...</option>
+                  {GENDER_OPTIONS.map((g) => (
+                    <option key={g} value={g}>
+                      {g}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-[#574134] mb-1.5">
                   Preferred Destination Region
                 </label>
                 <select
@@ -561,14 +615,26 @@ export const ProfileVaultView: React.FC<ProfileVaultViewProps> = ({
 
               <div>
                 <label className="block text-xs font-semibold text-[#574134] mb-1.5">
-                  Education / Trade Certification
+                  Level of Education / Trade Qualification
                 </label>
-                <input
-                  type="text"
+                <select
                   value={educationLevel}
                   onChange={(e) => setEducationLevel(e.target.value)}
                   className="w-full min-h-[42px] px-3.5 py-2 text-sm glass-input rounded-xl focus:outline-none focus:ring-2 focus:ring-[#D97706]"
-                />
+                >
+                  <option value="">Select level of education...</option>
+                  {educationLevel &&
+                    !EDUCATION_LEVEL_OPTIONS.includes(
+                      educationLevel as (typeof EDUCATION_LEVEL_OPTIONS)[number],
+                    ) && (
+                      <option value={educationLevel}>{educationLevel}</option>
+                    )}
+                  {EDUCATION_LEVEL_OPTIONS.map((edu) => (
+                    <option key={edu} value={edu}>
+                      {edu}
+                    </option>
+                  ))}
+                </select>
               </div>
 
               <div>

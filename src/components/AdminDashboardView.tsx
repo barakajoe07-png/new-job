@@ -21,6 +21,7 @@ import {
 } from 'lucide-react';
 import { ALL_SECTORS, JOBS_CATALOG } from '../data/jobsCatalog';
 import { APPLICATION_STAGES } from '../data/visaTemplates';
+import { EDUCATION_LEVEL_OPTIONS, GENDER_OPTIONS } from '../lib/registration';
 import { getDocPreviewFromLocal } from '../lib/docImageProcessor';
 import {
   adminUpdateApplicantProfile,
@@ -112,6 +113,9 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({ liveJobs
   const [editName, setEditName] = useState('');
   const [editPhone, setEditPhone] = useState('');
   const [editNationality, setEditNationality] = useState('Kenya');
+  const [editLocality, setEditLocality] = useState('');
+  const [editGender, setEditGender] = useState('');
+  const [editEducation, setEditEducation] = useState('');
   const [editRegion, setEditRegion] = useState<TargetRegion>('Canada');
   const [editSector, setEditSector] = useState('Hospitality & Hotel');
   const [editExp, setEditExp] = useState(2);
@@ -245,6 +249,9 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({ liveJobs
     setEditName(rec.profile.fullName || '');
     setEditPhone(rec.profile.phone || '');
     setEditNationality(rec.profile.nationality || 'Kenya');
+    setEditLocality(rec.profile.locality || '');
+    setEditGender(rec.profile.gender || '');
+    setEditEducation(rec.profile.educationLevel || '');
     setEditRegion(rec.profile.targetRegion || 'Canada');
     setEditSector(rec.profile.primarySector || 'Hospitality & Hotel');
     setEditExp(rec.profile.experienceYears ?? 2);
@@ -266,6 +273,9 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({ liveJobs
         fullName: editName,
         phone: editPhone,
         nationality: editNationality,
+        locality: editLocality,
+        gender: editGender,
+        educationLevel: editEducation,
         targetRegion: editRegion,
         primarySector: editSector,
         experienceYears: Number(editExp),
@@ -794,6 +804,12 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({ liveJobs
                         {selectedRecord.profile.nationalIdNumber || 'Not entered'}
                       </span>
                     </p>
+                    <p className="text-[11px] text-[#D4BFA8] mt-1">
+                      {selectedRecord.profile.locality || 'Locality not set'}
+                      {selectedRecord.profile.gender ? ` · ${selectedRecord.profile.gender}` : ''}
+                      {selectedRecord.profile.educationLevel ? ` · ${selectedRecord.profile.educationLevel}` : ''}
+                      {selectedRecord.profile.languages ? ` · ${selectedRecord.profile.languages}` : ''}
+                    </p>
                   </div>
                   <div className="flex flex-col items-start sm:items-end gap-2 shrink-0">
                     <div className="text-left sm:text-right">
@@ -943,6 +959,56 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({ liveJobs
                           onChange={(e) => setEditIdNum(e.target.value)}
                           className="w-full px-3 py-2 text-xs font-mono glass-input rounded-xl focus:outline-none focus:ring-2 focus:ring-[#D97706]"
                         />
+                      </div>
+                      <div>
+                        <label className="block text-[11px] font-semibold text-[#574134] mb-1">
+                          Locality
+                        </label>
+                        <input
+                          type="text"
+                          value={editLocality}
+                          onChange={(e) => setEditLocality(e.target.value)}
+                          placeholder="Town / County"
+                          className="w-full px-3 py-2 text-xs glass-input rounded-xl focus:outline-none focus:ring-2 focus:ring-[#D97706]"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[11px] font-semibold text-[#574134] mb-1">
+                          Gender
+                        </label>
+                        <select
+                          value={editGender}
+                          onChange={(e) => setEditGender(e.target.value)}
+                          className="w-full px-3 py-2 text-xs glass-input rounded-xl focus:outline-none focus:ring-2 focus:ring-[#D97706]"
+                        >
+                          <option value="">Not specified</option>
+                          {GENDER_OPTIONS.map((g) => (
+                            <option key={g} value={g}>
+                              {g}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                      <div>
+                        <label className="block text-[11px] font-semibold text-[#574134] mb-1">
+                          Education Level
+                        </label>
+                        <select
+                          value={editEducation}
+                          onChange={(e) => setEditEducation(e.target.value)}
+                          className="w-full px-3 py-2 text-xs glass-input rounded-xl focus:outline-none focus:ring-2 focus:ring-[#D97706]"
+                        >
+                          <option value="">Select education...</option>
+                          {editEducation &&
+                            !EDUCATION_LEVEL_OPTIONS.includes(
+                              editEducation as (typeof EDUCATION_LEVEL_OPTIONS)[number],
+                            ) && <option value={editEducation}>{editEducation}</option>}
+                          {EDUCATION_LEVEL_OPTIONS.map((edu) => (
+                            <option key={edu} value={edu}>
+                              {edu}
+                            </option>
+                          ))}
+                        </select>
                       </div>
                       <div>
                         <label className="block text-[11px] font-semibold text-[#574134] mb-1">

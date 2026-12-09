@@ -242,6 +242,15 @@ export const FeeStatementModal: React.FC<FeeStatementModalProps> = ({
                         {statement.applicant.nationalIdNumber}
                       </span>{' '}
                       · {statement.applicant.nationality}
+                      {statement.applicant.gender !== 'Not specified'
+                        ? ` · ${statement.applicant.gender}`
+                        : ''}
+                    </p>
+                    <p className="text-[#574134]">
+                      Locality: {statement.applicant.locality}
+                    </p>
+                    <p className="text-[#574134]">
+                      Education: {statement.applicant.educationLevel} · Languages: {statement.applicant.languages}
                     </p>
                     <p className="text-[#574134]">
                       Passport:{' '}

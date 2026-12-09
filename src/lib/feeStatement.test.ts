@@ -17,6 +17,10 @@ const SAMPLE_PROFILE: UserProfile = {
   experienceYears: 3,
   phone: '+254 712 345 678',
   nationalIdNumber: '34892014',
+  locality: 'Westlands, Nairobi',
+  gender: 'Female',
+  educationLevel: 'College Diploma / Higher Diploma',
+  languages: 'English (Fluent), Kiswahili',
   passportNumber: 'AK0987654',
   hasPassport: true,
   passportFeeStatus: 'Not Needed',
@@ -143,6 +147,10 @@ test('buildFeeStatement builds itemized ledger and chronological payment history
     generatedAtIso: '2026-06-15T10:30:00.000Z',
   });
 
+  assert.equal(stmt.applicant.locality, 'Westlands, Nairobi');
+  assert.equal(stmt.applicant.gender, 'Female');
+  assert.equal(stmt.applicant.educationLevel, 'College Diploma / Higher Diploma');
+  assert.equal(stmt.applicant.languages, 'English (Fluent), Kiswahili');
   assert.equal(stmt.cases.length, 1);
   assert.equal(stmt.cases[0].caseNumber, 'DP-2026-101AA');
   assert.equal(stmt.itemizedFees.length, 3);

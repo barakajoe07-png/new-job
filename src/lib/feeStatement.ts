@@ -58,6 +58,10 @@ export interface FeeStatementSummary {
     email: string;
     phone: string;
     nationality: string;
+    locality: string;
+    gender: string;
+    educationLevel: string;
+    languages: string;
     nationalIdNumber: string;
     passportStatusLabel: string;
     targetRegion: string;
@@ -279,6 +283,10 @@ export function buildFeeStatement(
       email: profile?.email || 'Not provided',
       phone: profile?.phone || 'Not provided',
       nationality: profile?.nationality || 'Kenya',
+      locality: profile?.locality || 'Not provided',
+      gender: profile?.gender || 'Not specified',
+      educationLevel: profile?.educationLevel || 'Not provided',
+      languages: profile?.languages || 'Not provided',
       nationalIdNumber: profile?.nationalIdNumber || 'Pending',
       passportStatusLabel: resolvePassportStatusLabel(profile),
       targetRegion: profile?.targetRegion || 'Canada',

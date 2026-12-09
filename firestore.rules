@@ -58,7 +58,8 @@ service cloud.firestore {
         && data.keys().hasOnly([
           'uid', 'fullName', 'email', 'nationality', 'targetRegion',
           'primarySector', 'experienceYears', 'phone', 'passportNumber',
-          'passportExpiry', 'nationalIdNumber', 'educationLevel', 'languages',
+          'passportExpiry', 'nationalIdNumber', 'locality', 'gender',
+          'educationLevel', 'languages',
           'skillsSummary', 'emergencyContactName', 'emergencyContactPhone',
           'relocationFormCompleted', 'onboardingCompleted', 'hasPassport',
           'passportFeeStatus', 'passportFeeAmount', 'passportFeeRef',
@@ -92,6 +93,8 @@ service cloud.firestore {
         && isOptionalString(data, 'passportNumber', 40)
         && isOptionalString(data, 'passportExpiry', 20)
         && isOptionalString(data, 'nationalIdNumber', 40)
+        && isOptionalString(data, 'locality', 120)
+        && (!('gender' in data) || (data.gender is string && data.gender.size() <= 40 && data.gender in ['', 'Female', 'Male', 'Non-binary', 'Prefer not to say']))
         && isOptionalString(data, 'educationLevel', 80)
         && isOptionalString(data, 'languages', 160)
         && isOptionalString(data, 'skillsSummary', 600)
@@ -250,7 +253,7 @@ service cloud.firestore {
         && incoming().diff(existing()).affectedKeys().hasOnly([
           'fullName', 'email', 'nationality', 'targetRegion', 'primarySector',
           'experienceYears', 'phone', 'passportNumber', 'passportExpiry',
-          'nationalIdNumber', 'educationLevel', 'languages', 'skillsSummary',
+          'nationalIdNumber', 'locality', 'gender', 'educationLevel', 'languages', 'skillsSummary',
           'emergencyContactName', 'emergencyContactPhone',
           'relocationFormCompleted', 'onboardingCompleted', 'hasPassport',
           'passportFeeStatus', 'passportFeeAmount', 'passportFeeRef',
